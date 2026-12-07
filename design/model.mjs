@@ -5,11 +5,46 @@ export const directions = {
   W: { label: '向左', dx: -1, dy: 0, opposite: 'E' },
 };
 export const board = { width: 760, height: 500, margin: 30 };
-export const limits = { parts: 24, joints: 16 };
+export const limits = { parts: 24, joints: 16, groups: 8 };
 export const finishes = { oak: '原木', slate: '石墨', sage: '青灰' };
 
 export function emptyDesign() {
-  return { version: 1, name: '未命名展架', parts: [], joints: [] };
+  return { version: 1, name: '未命名展架', parts: [], joints: [], groups: [] };
+}
+
+// 接合组把两道接合配成一对：两端只能在同一步同时装入或拆出。
+// 旧图纸没有 groups 字段时按空组处理，保持 v1 图纸向前兼容。
+export function groupsOf(design) {
+  return Array.isArray(design?.groups) ? design.groups : [];
+}
+
+export function groupForJoint(design, jointId) {
+  return groupsOf(design).find(group => Array.isArray(group.joints) && group.joints.includes(jointId)) ?? null;
+}
+
+export function nextGroupId(design) {
+  return nextId(groupsOf(design), 'G');
+}
+
+export function createGroup(design, { name, joints }) {
+  const id = nextGroupId(design);
+  const group = {
+    id,
+    name: typeof name === 'string' && label(name) ? name.trim() : '成对组 ' + id,
+    joints: [...joints],
+  };
+  return { ...design, groups: [...groupsOf(design), group] };
+}
+
+export function updateGroup(design, id, patch) {
+  return {
+    ...design,
+    groups: groupsOf(design).map(group => (group.id === id ? { ...group, ...patch } : group)),
+  };
+}
+
+export function removeGroup(design, id) {
+  return { ...design, groups: groupsOf(design).filter(group => group.id !== id) };
 }
 
 export function nextId(items, prefix) {
@@ -27,6 +62,9 @@ export function validateDesign(data) {
   }
   if (data.parts.length > limits.parts || data.joints.length > limits.joints) {
     problems.push('工作台最多容纳 24 个构件、16 道接合');
+  }
+  if (Array.isArray(data.groups) && data.groups.length > limits.groups) {
+    problems.push('工作台最多容纳 8 组成对接合');
   }
 
   const partIds = indexIds(data.parts, '构件', problems);
@@ -62,6 +100,33 @@ export function validateDesign(data) {
     if (Array.isArray(joint.requires) && Array.isArray(joint.blocks) &&
         joint.requires.some(id => joint.blocks.includes(id))) {
       problems.push(title + ' 的同一接合同时被要求到位和让开');
+    }
+  }
+
+  if (data.groups !== undefined) {
+    if (!Array.isArray(data.groups)) {
+      problems.push('接合组须为列表');
+    } else {
+      indexIds(data.groups, '接合组', problems);
+      const owner = new Map();
+      for (const group of data.groups) {
+        if (!group || typeof group !== 'object') continue;
+        const title = '接合组 ' + group.id;
+        if (!label(group.name)) problems.push(title + ' 的名称无效');
+        const refs = group.joints;
+        if (!Array.isArray(refs) || refs.length !== 2 || new Set(refs).size !== 2 ||
+            refs.some(id => !jointIds.has(id))) {
+          problems.push(title + ' 须恰好包含两道现有且互不相同的接合');
+          continue;
+        }
+        for (const jointId of refs) {
+          if (owner.has(jointId)) {
+            problems.push('接合 ' + jointId + ' 已归入接合组 ' + owner.get(jointId) + '，不能重复成对');
+          } else {
+            owner.set(jointId, group.id);
+          }
+        }
+      }
     }
   }
   return problems;
@@ -100,7 +165,9 @@ export function deleteJoint(design, id) {
   if (references.length) {
     throw new Error('先清理这些接合对它的引用：' + references.map(j => j.name).join('、'));
   }
-  return { ...design, joints: design.joints.filter(j => j.id !== id) };
+  // 删除成组中的一道接合时，整组配对随之解除，另一道恢复为单独操作。
+  const groups = groupsOf(design).filter(group => !group.joints.includes(id));
+  return { ...design, joints: design.joints.filter(j => j.id !== id), groups };
 }
 
 export function deletePart(design, id) {

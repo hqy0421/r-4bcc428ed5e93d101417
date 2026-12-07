@@ -61,6 +61,18 @@ fieldset label { display: flex; gap: 4px; align-items: baseline; margin-top: 4px
 .legend { display: flex; align-items: center; flex-wrap: wrap; gap: 16px; padding: 10px 16px; border-top: 1px solid var(--line); }
 .legend i { display: inline-block; vertical-align: middle; width: 18px; margin-right: 4px; border-top: 2px dashed #887449; }
 .legend i.solid { border-top: 3px solid var(--accent); }
+.legend i.pair { border-top: 3px double #9a5b1f; }
+#canvas .group-bond { stroke: #9a5b1f; stroke-width: 2; stroke-dasharray: 5 5; }
+#canvas .group-bond.installed { stroke: #286349; stroke-width: 3; stroke-dasharray: none; }
+#canvas .group-bond.selected { stroke: #16342a; stroke-width: 3.5; }
+#canvas .group-pill { fill: #f3e2c2; stroke: #9a5b1f; stroke-width: 1.6; cursor: pointer; }
+#canvas .group-pill.installed { fill: #d1e6c7; stroke: #286349; }
+#canvas .group-pill.selected { stroke: #16342a; stroke-width: 3; }
+#canvas .group-label { fill: #6b4413; font-size: 11px; font-weight: 650; }
+.move.group-move { background: #faf3e3; border: 1px solid #e3d3ac; border-radius: 8px; padding: 6px 8px; margin-block: 4px; }
+.move.group-move button { font-weight: 600; }
+.pair-box { display: grid; gap: 8px; border: 1px solid var(--line); border-radius: 6px; padding: 8px 10px; background: #fbf7ec; }
+.pair-box p { margin: 0; }
 #canvas { display: block; width: 100%; min-height: 250px; background: #f3efe1; touch-action: none; }
 #canvas .wire { stroke: #887449; stroke-width: 2; stroke-dasharray: 8 6; }
 #canvas .wire.installed { stroke: #286349; stroke-width: 4; stroke-dasharray: none; }

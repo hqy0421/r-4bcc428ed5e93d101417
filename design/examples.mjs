@@ -11,6 +11,24 @@ const joins = {
   plate: { id: 'P', name: '铭牌入挡条', fixed: 'stop', moving: 'plate', direction: 'W', requires: ['B'], blocks: [] },
 };
 
+// 成对横梁样件：横梁两端同为向下推入，配成一组后必须同一步卡入。
+// 两端互为先决（单独看是死循环），组外挡条 T 仍按操作前状态检查。
+const postLeft = { id: 'pl', name: '左立柱', x: 172, y: 268, finish: 'slate' };
+const postRight = { id: 'pr', name: '右立柱', x: 588, y: 268, finish: 'slate' };
+const beam = { id: 'bm', name: '横梁', x: 380, y: 118, finish: 'oak' };
+const guide = { id: 'gt', name: '通道挡条', x: 380, y: 392, finish: 'sage' };
+
+const beamJoins = {
+  left: { id: 'L', name: '横梁左端卡入', fixed: 'pl', moving: 'bm', direction: 'S', requires: ['R'], blocks: ['T'] },
+  right: { id: 'R', name: '横梁右端卡入', fixed: 'pr', moving: 'bm', direction: 'S', requires: ['L'], blocks: [] },
+  guide: { id: 'T', name: '挡条入柱', fixed: 'pl', moving: 'gt', direction: 'E', requires: [], blocks: [] },
+};
+
+// 异向成对样件：两端推入方向相反，没有共同方向，整组不可操作。
+const skewLeft = { id: 'sl', name: '左柱', x: 172, y: 268, finish: 'slate' };
+const skewRight = { id: 'sr', name: '右柱', x: 588, y: 268, finish: 'slate' };
+const skewBeam = { id: 'sb', name: '横梁', x: 380, y: 118, finish: 'oak' };
+
 const examples = {
   stand: {
     version: 1, name: '三层展架', parts: [upright, shelf, stop, plate],
@@ -19,6 +37,21 @@ const examples = {
   mutual: {
     version: 1, name: '双侧互挡', parts: [upright, shelf, stop],
     joints: [{ ...joins.rail, blocks: ['S'] }, joins.shelf],
+  },
+  beam: {
+    version: 1, name: '成对横梁',
+    parts: [postLeft, postRight, beam, guide],
+    joints: [beamJoins.left, beamJoins.right, beamJoins.guide],
+    groups: [{ id: 'G1', name: '横梁双端成对', joints: ['L', 'R'] }],
+  },
+  skew: {
+    version: 1, name: '异向成对',
+    parts: [skewLeft, skewRight, skewBeam],
+    joints: [
+      { id: 'L', name: '横梁左端', fixed: 'sl', moving: 'sb', direction: 'W', requires: [], blocks: [] },
+      { id: 'R', name: '横梁右端', fixed: 'sr', moving: 'sb', direction: 'E', requires: [], blocks: [] },
+    ],
+    groups: [{ id: 'G1', name: '两端异向成对', joints: ['L', 'R'] }],
   },
 };
 

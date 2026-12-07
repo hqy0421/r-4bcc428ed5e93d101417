@@ -1,4 +1,4 @@
-import { board, directions } from '../design/model.mjs';
+import { board, directions, groupsOf } from '../design/model.mjs';
 
 const palette = { oak: '#e5bf86', slate: '#bbc9c6', sage: '#ced7a6' };
 
@@ -19,14 +19,17 @@ export function drawCanvas(root, design, selection, installed) {
     root.append(svg('text', { x: 380, y: 250, 'text-anchor': 'middle', fill: '#586860' }, '添加构件以开始绘制展架'));
   }
   const parts = new Map(design.parts.map(part => [part.id, part]));
-  const pairs = new Map();
+  const endpointPairs = new Map();
   for (const joint of design.joints) {
     const key = [joint.fixed, joint.moving].sort().join('/');
-    if (!pairs.has(key)) pairs.set(key, []);
-    pairs.get(key).push(joint);
+    if (!endpointPairs.has(key)) endpointPairs.set(key, []);
+    endpointPairs.get(key).push(joint);
   }
 
-  for (const group of pairs.values()) {
+  // 记录每道接合标记的画布位置，供接合组连线使用。
+  const markers = new Map();
+
+  for (const group of endpointPairs.values()) {
     group.forEach((joint, i) => {
       const a = parts.get(joint.fixed);
       const b = parts.get(joint.moving);
@@ -35,6 +38,7 @@ export function drawCanvas(root, design, selection, installed) {
       const offset = n * 26 * (i - (group.length - 1) / 2);
       const x = (a.x + b.x) / 2 + (length ? -(b.y - a.y) * offset / length : offset);
       const y = (a.y + b.y) / 2 + (length ? (b.x - a.x) * offset / length : 42);
+      markers.set(joint.id, { x, y });
       const shape = 'M ' + a.x + ' ' + a.y + ' Q ' +
         (2 * x - (a.x + b.x) / 2) + ' ' + (2 * y - (a.y + b.y) / 2) + ' ' + b.x + ' ' + b.y;
       const selected = selection?.kind === 'joint' && selection.id === joint.id;
@@ -51,6 +55,32 @@ export function drawCanvas(root, design, selection, installed) {
       );
       root.append(edge);
     });
+  }
+
+  // 成对接合：在两端标记之间画成对连线与可点选的组徽章。
+  for (const group of groupsOf(design)) {
+    const p1 = markers.get(group.joints[0]);
+    const p2 = markers.get(group.joints[1]);
+    if (!p1 || !p2) continue;
+    const selected = selection?.kind === 'group' && selection.id === group.id;
+    const bothInstalled = group.joints.every(id => installed.has(id));
+    const mx = (p1.x + p2.x) / 2;
+    const my = (p1.y + p2.y) / 2;
+    const link = svg('g', { 'data-group': group.id, class: 'group-link' });
+    link.append(
+      svg('line', {
+        x1: p1.x, y1: p1.y, x2: p2.x, y2: p2.y,
+        class: 'group-bond' + (bothInstalled ? ' installed' : '') + (selected ? ' selected' : ''),
+        'pointer-events': 'none',
+      }),
+      svg('rect', {
+        x: mx - 30, y: my - 12, width: 60, height: 24, rx: 12,
+        class: 'group-pill' + (bothInstalled ? ' installed' : '') + (selected ? ' selected' : ''),
+      }),
+      svg('text', { x: mx, y: my + 4, 'text-anchor': 'middle', class: 'group-label' }, '成对 ' + group.id),
+      svg('title', {}, group.name + '：两道接合同一步装或拆'),
+    );
+    root.append(link);
   }
 
   for (const part of design.parts) {

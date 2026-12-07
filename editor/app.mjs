@@ -63,20 +63,25 @@ function renderFields() {
     ['', '在画布上选择或从列表选择'],
     ...design.parts.map(p => ['part:' + p.id, '构件 · ' + p.name + ' [' + p.id + ']']),
     ...design.joints.map(j => ['joint:' + j.id, '接合 · ' + j.name + ' [' + j.id + ']']),
+    ...(design.groups ?? []).map(g => ['group:' + g.id, '接合组 · ' + g.name + ' [' + g.id + ']']),
   ];
   optionList($('inspect'), choices, selection?.id ? selection.kind + ':' + selection.id : '');
-  drawFields($('fields'), design, selection, commit);
+  drawFields($('fields'), design, selection, commit, select);
 }
 
 function renderRun() {
   drawCanvas(canvas, design, selection, run.installed);
   const current = report(design, run);
   drawRun($('run'), design, run, current, action => {
-    const next = takeStep(design, run, { joint: action.joint, kind: action.kind });
+    const ref = action.group
+      ? { group: action.group, kind: action.kind }
+      : { joint: action.joint, kind: action.kind };
+    const next = takeStep(design, run, ref);
     if (!next.result.ok) return;
     run = next.run;
     renderRun();
-    const changed = [...$('run').querySelectorAll('[data-move]')].find(btn => btn.dataset.move === action.joint);
+    const changed = [...$('run').querySelectorAll('[data-move]')]
+      .find(btn => btn.dataset.move === (action.key ?? ref.joint ?? 'group:' + ref.group));
     if (changed && !changed.disabled) changed.focus();
   });
   $('undo').disabled = !run.history.length;
@@ -85,7 +90,9 @@ function renderRun() {
 
 function render() {
   $('title').textContent = design.name;
-  $('summary').textContent = design.parts.length + ' 个构件 · ' + design.joints.length + ' 道接合';
+  const groupCount = design.groups?.length ?? 0;
+  $('summary').textContent = design.parts.length + ' 个构件 · ' + design.joints.length + ' 道接合' +
+    (groupCount ? ' · ' + groupCount + ' 组成对' : '');
   $('rename').elements.name.value = design.name;
   $('download').disabled = !design.joints.length || !plan.solved;
   $('new-part').disabled = design.parts.length >= limits.parts;
@@ -155,7 +162,8 @@ $('shop').onclick = () => showShop($('shop-desk'), design);
 $('save').onclick = () => download(writeDesign(design), 'joineryplan.json', 'application/json');
 $('download').onclick = () => {
   try {
-    download(instructionPacket(design, plan.steps).text, 'joineryplan-steps.txt', 'text/plain;charset=utf-8');
+    const actions = plan.actions?.length ? plan.actions : plan.steps;
+    download(instructionPacket(design, actions).text, 'joineryplan-steps.txt', 'text/plain;charset=utf-8');
   } catch (error) {
     tell(error.message, true);
   }
@@ -166,7 +174,9 @@ canvas.onpointerdown = event => {
   const part = event.target.closest('[data-part]');
   if (!part) {
     const joint = event.target.closest('[data-joint]');
-    if (joint) select({ kind: 'joint', id: joint.dataset.joint });
+    if (joint) { select({ kind: 'joint', id: joint.dataset.joint }); return; }
+    const group = event.target.closest('[data-group]');
+    if (group) select({ kind: 'group', id: group.dataset.group });
     return;
   }
   const active = design.parts.find(p => p.id === part.dataset.part);

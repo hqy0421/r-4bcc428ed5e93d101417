@@ -14,7 +14,7 @@
       <a class="brand" href="/" aria-label="榫序工作台"><span class="mark" aria-hidden="true">⊣</span> 榫序 <span class="latin">JoineryPlan</span></a>
       <div class="tools">
         <label class="sample">工作台
-          <select id="sample"><option value="stand">三层展架</option><option value="mutual">双侧互挡</option><option value="empty">空白</option></select>
+          <select id="sample"><option value="stand">三层展架</option><option value="beam">成对横梁</option><option value="skew">异向成对</option><option value="mutual">双侧互挡</option><option value="empty">空白</option></select>
         </label>
         <button id="load-example" type="button">载入</button>
         <button id="open" type="button">打开图纸</button>
@@ -45,7 +45,7 @@
           </div>
         </div>
         <svg id="canvas" viewBox="0 0 760 500" aria-label="展架构件与接合，箭头表示推入方向"></svg>
-        <div class="legend"><span><i class="solid"></i>已接合</span><span><i></i>未接合</span><span>拖动构件可调整草图</span></div>
+        <div class="legend"><span><i class="solid"></i>已接合</span><span><i></i>未接合</span><span><i class="pair"></i>成对组（同一步装拆）</span><span>拖动构件可调整草图</span></div>
       </section>
       <section class="card inspector" aria-labelledby="inspect-title">
         <div class="card-head"><h2 id="inspect-title">图纸编辑</h2></div>
